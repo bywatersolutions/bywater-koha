@@ -252,6 +252,17 @@ for my $attempt ( 1 .. $max_bringup_attempts ) {
 die "KTD instance failed to become ready after $max_bringup_attempts attempts\n"
     unless $ready;
 
+# ktd starts the ES indexer before RabbitMQ, so the indexer falls back to polling the database
+# every 10 seconds and new records are slow to become searchable. Restart it now that RabbitMQ
+# is up so it indexes the way production does, and print the queues to show it connected.
+unless ( $search_engine eq 'zebra' ) {
+    print "Restarting the ES indexer so it uses RabbitMQ...\n";
+    run_cmd(
+        qq{export KTD_HOME=$ktd_home && export PATH=\$KTD_HOME/bin:\$PATH && ktd --name $instance_name --root --shell --run 'koha-es-indexer --restart \$KOHA_INSTANCE && sleep 10 && rabbitmqctl list_queues name consumers'},
+        { real_time => 1, env => $ktd_env }
+    );
+}
+
 # Build test command based on TEST_SUITE
 my $test_cmd = build_test_command();
 
