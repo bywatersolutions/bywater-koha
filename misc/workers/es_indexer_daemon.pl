@@ -216,7 +216,6 @@ while (1) {
             $pm->start and next;
             srand();    # ensure each child process begins with a new seed
             commit( @{$commit_jobs} );
-            sleep 10;
             $pm->finish;
         }
 
@@ -231,11 +230,15 @@ while (1) {
         )->as_list;
         my $commit_jobs = dclone( \@jobs );
         @jobs = ();
-        $pm->start and next;
-        srand();    # ensure each child process begins with a new seed
-        commit( @{$commit_jobs} );
+        unless ( $pm->start ) {
+            srand();    # ensure each child process begins with a new seed
+            commit( @{$commit_jobs} );
+            $pm->finish;
+        }
+
+        # Let the batch finish first, or the child exiting would cut the sleep short
+        $pm->wait_all_children;
         sleep 10;
-        $pm->finish;
     }
     $pm->reap_finished_children;
 
